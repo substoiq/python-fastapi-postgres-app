@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.13"]
+    # A real PostgreSQL next to the job: the tests rely on PostgreSQL behaviour.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: shop
+          POSTGRES_PASSWORD: shop
+          POSTGRES_DB: shop_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U shop -d shop_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://shop:shop@localhost:5432/shop_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest
+
+  docker:
+    runs-on: ubuntu-latest
+    env:
+      API: http://localhost:8000
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and start PostgreSQL and the API
+        run: docker compose up -d --build --wait
+
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+          json='Content-Type: application/json'
+
+          # The container must not run as root.
+          test "$(docker compose exec -T api whoami)" = "appuser"
+
+          # Seed and read back.
+          docker compose exec -T api python -m shop_api.cli seed
+          curl -fsS "$API/products?q=raspberry" | grep -q '"Raspberry Pi 5 8GB"'
+
+          # Place an order, then try to order more than there is in stock.
+          test "$(status -X POST "$API/orders" -H "$json" \
+            -d '{"customer_id": 1, "items": [{"product_id": 1, "quantity": 2}]}')" = 201
+          test "$(status -X POST "$API/orders" -H "$json" \
+            -d '{"customer_id": 1, "items": [{"product_id": 1, "quantity": 999}]}')" = 409
+          test "$(status -X POST "$API/products" -H "$json" \
+            -d '{"name": "", "price": -5, "qty": 1}')" = 422
+          test "$(status "$API/products/999")" = 404
+
+          # The interactive documentation is served.
+          curl -fsS "$API/openapi.json" | grep -q '"Shop API"'
+          test "$(status "$API/docs")" = 200
+
+      - name: Data survives a restart
+        run: |
+          set -euo pipefail
+          docker compose restart
+          docker compose up -d --wait
+          curl -fsS "$API/orders/1" | grep -q '"Raspberry Pi 5 8GB"'
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose logs
