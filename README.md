@@ -324,6 +324,18 @@ password, from an environment variable or a secret, for anything reachable from 
 - Full-text search with PostgreSQL's `tsvector` instead of `ILIKE`
 - A `JSONB` column for free-form product attributes
 
+## Dependency updates
+
+[Dependabot](.github/dependabot.yml) checks once a month for newer versions of the Python packages, the GitHub Actions, the Python base image and the PostgreSQL image, and opens pull requests. CI tests every pull request; nothing is merged by itself.
+
+Dependabot updates `pyproject.toml` and `uv.lock`, but not `requirements.txt` (used by the Dockerfile). CI then fails with "requirements.txt is out of date". Regenerate it on the branch of the pull request:
+
+```bash
+git fetch origin && git switch <branch-of-the-pull-request>
+uv export --no-dev --no-hashes --no-emit-project -o requirements.txt
+git commit -am "Update requirements.txt" && git push
+```
+
 ## License
 
 No license has been chosen yet. Add one (for example MIT) if others should be able to reuse

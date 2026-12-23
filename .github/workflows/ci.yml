@@ -37,6 +37,11 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: uv sync --locked
+      - name: requirements.txt matches uv.lock
+        run: |
+          diff <(grep -v '^\s*#' requirements.txt) \
+               <(uv export --frozen --no-dev --no-hashes --no-emit-project --no-header | grep -v '^\s*#') \
+            || { echo "::error::requirements.txt is out of date: run uv export --no-dev --no-hashes --no-emit-project -o requirements.txt"; exit 1; }
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest

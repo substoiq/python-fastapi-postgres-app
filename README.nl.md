@@ -331,6 +331,18 @@ bereikbaar is.
 - Full-text search met `tsvector` van PostgreSQL in plaats van `ILIKE`
 - Een `JSONB`-kolom voor vrije productkenmerken
 
+## Updates van afhankelijkheden
+
+[Dependabot](.github/dependabot.yml) kijkt één keer per maand of er nieuwere versies zijn van de Python-pakketten, de GitHub Actions, de Python-basisimage en de PostgreSQL-image, en opent dan pull requests. CI test elke pull request; er wordt niets vanzelf gemerged.
+
+Dependabot werkt `pyproject.toml` en `uv.lock` bij, maar niet `requirements.txt` (die de Dockerfile gebruikt). CI faalt dan met "requirements.txt is out of date". Maak hem opnieuw aan op de branch van de pull request:
+
+```bash
+git fetch origin && git switch <branch-van-de-pull-request>
+uv export --no-dev --no-hashes --no-emit-project -o requirements.txt
+git commit -am "Update requirements.txt" && git push
+```
+
 ## Licentie
 
 Er is nog geen licentie gekozen. Voeg er een toe (bijvoorbeeld MIT) als anderen de code moeten
