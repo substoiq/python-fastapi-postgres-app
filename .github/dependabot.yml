@@ -4,8 +4,8 @@ version: 2
 updates:
   # Python packages in pyproject.toml and uv.lock.
   # Minor and patch updates come together in one PR; major updates get their own PR.
-  # Dependabot does not update requirements.txt: regenerate it in the PR
-  # (see "Dependency updates" in the README). CI fails until you do.
+  # Dependabot also updates requirements.txt, but sometimes only part of uv.lock.
+  # CI then fails; the fix is under "Dependency updates" in the README.
   - package-ecosystem: uv
     directory: /
     schedule:
@@ -23,7 +23,7 @@ updates:
       github-actions:
         patterns: ["*"]
 
-  # Base image in the Dockerfile (python:3.13-slim)
+  # Base image in the Dockerfile (python:<version>-slim)
   - package-ecosystem: docker
     directory: /
     schedule:

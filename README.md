@@ -328,13 +328,15 @@ password, from an environment variable or a secret, for anything reachable from 
 
 [Dependabot](.github/dependabot.yml) checks once a month for newer versions of the Python packages, the GitHub Actions, the Python base image and the PostgreSQL image, and opens pull requests. CI tests every pull request; nothing is merged by itself.
 
-Dependabot updates `pyproject.toml` and `uv.lock`, but not `requirements.txt` (used by the Dockerfile). CI then fails with "requirements.txt is out of date". Regenerate it on the branch of the pull request:
+The Dockerfile installs from `requirements.txt`; the tests use `uv.lock`. CI checks that both contain the same versions. Dependabot updates `requirements.txt`, but sometimes only part of `uv.lock`; CI then fails with "requirements.txt is out of date". Fix it on the branch of the pull request by bringing `uv.lock` to the versions in `requirements.txt` (needs [uv](https://docs.astral.sh/uv/), on macOS `brew install uv`):
 
 ```bash
 git fetch origin && git switch <branch-of-the-pull-request>
-uv export --no-dev --no-hashes --no-emit-project -o requirements.txt
-git commit -am "Update requirements.txt" && git push
+uv lock $(grep -E '^[a-z0-9._-]+==' requirements.txt | sed -E 's/ *;.*//; s/^/--upgrade-package /')
+git commit -am "Update uv.lock to the versions in requirements.txt" && git push
 ```
+
+After a change of your own in `pyproject.toml` it is the other way round: run `uv lock`, then `uv export --no-dev --no-hashes --no-emit-project -o requirements.txt`.
 
 ## License
 
