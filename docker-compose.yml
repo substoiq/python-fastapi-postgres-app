@@ -11,7 +11,7 @@ services:
       POSTGRES_PASSWORD: shop
       POSTGRES_DB: shop
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"   # only reachable from this computer
     volumes:
       - pgdata:/var/lib/postgresql/data
       # Runs once, when the data volume is still empty: creates the test database.
